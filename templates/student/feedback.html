@@ -1,5 +1,5 @@
 <!-- templates/student/feedback.html -->
-{% extends "base.html" %}
+{% extends "student/shell.html" %}
 {% block title %}Feedback · {{ event.title }}{% endblock %}
 {% block content %}
 <h1>How was {{ event.title }}?</h1>
@@ -10,7 +10,7 @@
     <label>Rating</label>
     <div class="rating">
       {% for value in range(1, 6) %}
-        <input type="radio" id="r{{ value }}" name="rating" value="{{ value }}"
+        <input type="radio" id="r{{ value }}" name="rating" value="{{ value }}" required
                {% if event.my_feedback and event.my_feedback.rating == value %}checked{% endif %}>
         <label for="r{{ value }}">{{ value }}</label>
       {% endfor %}

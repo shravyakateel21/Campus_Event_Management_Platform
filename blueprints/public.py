@@ -5,6 +5,7 @@ from datetime import datetime
 from flask import Blueprint, abort, g, redirect, render_template, url_for
 
 import db
+import teams
 
 public_bp = Blueprint("public", __name__)
 
@@ -13,9 +14,10 @@ public_bp = Blueprint("public", __name__)
 PUBLIC_EVENT_SQL = """
     SELECT e.id, e.title, e.description, e.category, e.venue,
            e.start_datetime, e.end_datetime, e.registration_deadline,
-            e.capacity, e.status, e.department, e.open_to_all, u.name AS organizer_name,
+            e.capacity, e.status, e.department, e.department2, e.open_to_all, e.team_event, u.name AS organizer_name,
            (SELECT COUNT(*) FROM registrations r
-             WHERE r.event_id = e.id AND r.status = 'registered') AS registered_count
+             WHERE r.event_id = e.id AND r.status = 'registered') AS registered_count,
+           """ + teams.SEATS_TAKEN_SQL + """ AS seats_taken
     FROM events e
     JOIN users u ON u.id = e.organizer_id
     WHERE e.id = %s
@@ -33,7 +35,7 @@ def event_detail(event_id):
         return redirect(url_for("student.event_detail", event_id=event_id))
 
     now = datetime.now()
-    seats_left = max(event["capacity"] - event["registered_count"], 0)
+    seats_left = max(event["capacity"] - event["seats_taken"], 0)
 
     closed_reason = ""
     if event["end_datetime"] < now:

@@ -23,7 +23,7 @@ def load_current_user():
     user_id = session.get("user_id")
     if user_id:
         g.user = db.query_one(
-            "SELECT id, name, email, role, department, is_active "
+            "SELECT id, name, email, phone, role, department, is_active "
             "FROM users WHERE id = %s",
             (user_id,),
         )
@@ -89,3 +89,30 @@ def password_error(password):
     """One ready-to-flash sentence, or None when the password is fine."""
     missing = password_problems(password)
     return ("Password needs " + ", ".join(missing) + ".") if missing else None
+
+
+# --------------------------------------------------------------------------
+# Field validators shared by every form (the same patterns are used in the HTML
+# `pattern` attributes, so the browser and the server apply identical rules).
+# --------------------------------------------------------------------------
+PHONE_PATTERN = r"[0-9]{10}"
+PHONE_HINT = "Enter a 10-digit mobile number (digits only, no spaces or +91)."
+NAME_PATTERN = r"[A-Za-z][A-Za-z .'\-]{2,59}"
+NAME_HINT = "3 to 60 characters: letters, spaces and . ' - only."
+
+
+def phone_error(value, required=False):
+    """None when the phone number is fine. Exactly 10 digits, or empty when optional."""
+    value = (value or "").strip()
+    if not value:
+        return "Enter your 10-digit phone number." if required else None
+    if not re.fullmatch(PHONE_PATTERN, value):
+        return "Phone number must be exactly 10 digits (numbers only)."
+    return None
+
+
+def name_error(value, label="name"):
+    value = " ".join((value or "").split())
+    if not re.fullmatch(NAME_PATTERN, value):
+        return f"Enter a valid {label} (3 to 60 characters, letters and spaces only)."
+    return None

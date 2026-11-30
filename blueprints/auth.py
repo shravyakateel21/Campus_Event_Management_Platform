@@ -14,6 +14,7 @@ import db
 import departments
 import mailer
 import security
+import teams
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -98,10 +99,14 @@ def register():
         confirm = request.form.get("confirm_password", "")
 
         errors = []
-        if len(form["name"]) < 3:
-            errors.append("Enter your full name.")
-        if not EMAIL_RE.match(form["email"]):
+        problem = security.name_error(form["name"], "full name")
+        if problem:
+            errors.append(problem)
+        if not EMAIL_RE.match(form["email"]) or len(form["email"]) > 120:
             errors.append("Enter a valid email address.")
+        problem = security.phone_error(form["phone"], required=True)
+        if problem:
+            errors.append(problem)
         form["department"] = form["department"].upper()
         if form["department"] not in departments.DEPARTMENTS:
             errors.append("Choose your department.")

@@ -1,0 +1,142 @@
+{% extends "panel.html" %}
+{% block title %}Attendance · {{ event.title }}{% endblock %}
+{% block page_head %}<h1>Attendance tracker</h1><p>{{ event.title }}</p>{% endblock %}
+{% block content %}
+<div class="split">
+  <div>
+    <span class="att-phase att-{{ phase }}">{% if phase == 'live' %}<i></i>{% endif %}{{ {'live':'Live now','upcoming':'Upcoming','ended':'Ended'}[phase] }}</span>
+    <h1>{{ event.title }}</h1>
+    <p class="lede">{{ event.start_datetime|dt }} to {{ event.end_datetime|dt('%I:%M %p') }} · {{ event.venue }}</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn btn-quiet" href="{{ url_for('organizer.attendance_overview') }}">All events</a>
+    <a class="btn btn-quiet" href="{{ url_for('organizer.event_detail', event_id=event.id) }}">Event page</a>
+    <a class="btn btn-quiet" href="{{ url_for('organizer.event_results', event_id=event.id) }}">Results</a>
+    {% if event.end_datetime < now %}
+      {% include "organizer/_csv_menu.html" %}
+    {% endif %}
+  </div>
+</div>
+
+<div class="att-summary">
+  <div class="att-ring" style="--p:{{ summary.pct }}"><span><b>{{ summary.pct }}%</b><small>present</small></span></div>
+  {% if team_view %}
+  <div class="grid grid-4 att-nums">
+    <div class="stat"><b>{{ team_view.total }}</b><span>Teams registered</span></div>
+    <div class="stat"><b>{{ team_view.marked }}</b><span>Teams marked</span></div>
+    <div class="stat"><b>{{ team_view.pending }}</b><span>{{ 'Teams not marked yet' if phase != 'ended' else 'Teams absent' }}</span></div>
+    <div class="stat"><b>{{ summary.present }}</b><span>Members present</span></div>
+  </div>
+  {% else %}
+  <div class="grid grid-4 att-nums">
+    <div class="stat"><b>{{ summary.registered }}</b><span>Registered</span></div>
+    <div class="stat"><b>{{ summary.present }}</b><span>Present</span></div>
+    <div class="stat"><b>{{ summary.absent }}</b><span>{{ 'Not marked yet' if phase != 'ended' else 'Absent' }}</span></div>
+    <div class="stat"><b>{{ summary.manual }}</b><span>Marked by hand</span></div>
+  </div>
+  {% endif %}
+</div>
+
+{% if phase == 'live' %}<p class="meta att-live-note">This page refreshes by itself every 30 seconds while the event is running.</p>{% endif %}
+
+{% if team_view %}
+  <h2 style="margin-top:26px">Teams that marked attendance</h2>
+  {% if team_view.teams %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Team</th><th>Members present</th><th>Marked at</th>{% if not hide_names %}<th>Marked by</th>{% endif %}</tr></thead>
+      <tbody>
+        {% for t in team_view.teams %}
+        <tr>
+          <td><b>{{ t.name }}</b></td>
+          <td>
+            <span class="tag tag-approved">{{ t.present|length }} of {{ t.size }} present</span>
+            {% if not hide_names %}<div class="meta">{{ t.present|join(', ') }}</div>{% endif %}
+          </td>
+          <td>{{ t.marked_at|dt('%d %b, %I:%M %p') }}</td>
+          {% if not hide_names %}<td>{{ t.marked_by or 'the member themselves' }}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <div class="empty"><p>No team has marked attendance yet.</p></div>
+  {% endif %}
+  {% if team_view.pending %}<p class="meta" style="margin-top:12px">{{ team_view.pending }} team{{ 's' if team_view.pending != 1 }} {{ 'have' if team_view.pending != 1 else 'has' }} not marked attendance yet.</p>{% endif %}
+{% endif %}
+
+{% if team_view %}
+{% elif roster %}
+  <div class="att-tools">
+    <input type="search" id="att-search" placeholder="Search name or team" aria-label="Search students">
+    <div class="att-filters" id="att-filter">
+      <button type="button" class="att-chip on" data-f="all">All ({{ summary.registered }})</button>
+      <button type="button" class="att-chip" data-f="present">Present ({{ summary.present }})</button>
+      <button type="button" class="att-chip" data-f="absent">{{ 'Not marked' if phase != 'ended' else 'Absent' }} ({{ summary.absent }})</button>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table id="att-table">
+      <thead><tr><th>Student</th>{% if event.team_event %}<th>Team</th>{% endif %}<th>Attendance</th><th></th></tr></thead>
+      <tbody>
+        {% for p in roster %}
+        <tr data-state="{{ 'present' if p.marked_at else 'absent' }}" data-text="{{ (p.name ~ ' ' ~ (p.team_name or ''))|lower }}">
+          <td>{{ p.name }}<div class="meta">{{ p.email }}</div></td>
+          {% if event.team_event %}<td>{{ p.team_name or '-' }}</td>{% endif %}
+          <td>
+            {% if p.marked_at %}
+              <span class="tag tag-approved">Present</span>
+              <div class="meta">{{ p.marked_at|dt('%d %b, %I:%M %p') }} · {{ p.method }}</div>
+            {% else %}
+              <span class="tag {{ 'tag-rejected' if phase == 'ended' else '' }}">{{ 'Absent' if phase == 'ended' else 'Not marked' }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if not p.marked_at and event.start_datetime <= now %}
+              <form method="post" action="{{ url_for('organizer.mark_attendance_manually', event_id=event.id, student_id=p.id) }}">
+                <input type="hidden" name="back" value="tracker">
+                <button class="btn btn-quiet btn-small" type="submit">Mark present</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="empty att-none" id="att-none" hidden>No students match.</p>
+{% else %}
+  <div class="empty" style="margin-top:18px"><p>No students have registered for this event.</p></div>
+{% endif %}
+
+{% if not team_view %}<script>
+(function () {
+  var search = document.getElementById("att-search");
+  var rows = document.querySelectorAll("#att-table tbody tr");
+  var chips = document.querySelectorAll("#att-filter .att-chip");
+  var none = document.getElementById("att-none");
+  var mode = "all";
+  function apply() {
+    var q = search ? search.value.trim().toLowerCase() : "", shown = 0;
+    rows.forEach(function (r) {
+      var ok = (mode === "all" || r.dataset.state === mode) && r.dataset.text.indexOf(q) !== -1;
+      r.hidden = !ok; if (ok) shown++;
+    });
+    if (none) none.hidden = shown !== 0;
+  }
+  if (search) search.addEventListener("input", apply);
+  chips.forEach(function (c) {
+    c.addEventListener("click", function () {
+      chips.forEach(function (x) { x.classList.remove("on"); });
+      c.classList.add("on"); mode = c.dataset.f; apply();
+    });
+  });
+  {% if phase == 'live' %}
+  setInterval(function () {
+    if (!(search && search.value) && document.visibilityState === "visible") location.reload();
+  }, 30000);
+  {% endif %}
+})();
+</script>{% else %}{% if phase == 'live' %}<script>setInterval(function () { if (document.visibilityState === "visible") location.reload(); }, 30000);</script>{% endif %}{% endif %}
+{% endblock %}

@@ -1,0 +1,26 @@
+{# Team-event option shown on the create-event forms (admin "Add event" and organizer "Create event"). #}
+<fieldset class="team-box">
+  <legend>Team event</legend>
+  <label class="team-toggle">
+    <input type="checkbox" name="team_event" value="1" {% if form.team_event %}checked{% endif %}>
+    <span><b>This is a team event</b><small>Students register by creating or joining a team instead of signing up one by one.</small></span>
+  </label>
+  <div class="team-fields">
+    <div class="row-2">
+      <div class="field">
+        <label for="team_min">Smallest team (members)</label>
+        <input type="number" id="team_min" name="team_min" min="2" max="15" value="{{ form.team_min or 2 }}">
+        <span class="hint">A team below this size is not valid.</span>
+      </div>
+      <div class="field">
+        <label for="team_max">Largest team (members)</label>
+        <input type="number" id="team_max" name="team_max" min="2" max="15" value="{{ form.team_max or 4 }}">
+      </div>
+    </div>
+    <div class="field">
+      <label for="min_teams">Minimum complete teams for the event</label>
+      <input type="number" id="min_teams" name="min_teams" min="1" max="200" value="{{ form.min_teams or 2 }}">
+      <span class="hint">If fewer complete teams register, the event is flagged as not viable.</span>
+    </div>
+  </div>
+</fieldset>

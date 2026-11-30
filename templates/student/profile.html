@@ -1,30 +1,76 @@
 <!-- templates/student/profile.html -->
-{% extends "base.html" %}
+{% extends "student/shell.html" %}
+{% from "student/_icons.html" import icon %}
 {% block title %}Profile · Campus Events{% endblock %}
-{% block content %}
-<h1>{{ user.name }}</h1>
-<div class="card" style="max-width:520px">
-  <div class="net-line"><span>Email</span><b>{{ user.email }}</b></div>
-  <div class="net-line"><span>Department</span><b>{{ departments[dept_code].name if dept_code else (user.department or 'Not set') }}</b></div>
-  <div class="net-line"><span>Role</span><b>{{ user.role }}</b></div>
-</div>
+{% block page_head %}
+  <h1>My Profile</h1>
+  <p>Your personal details on Campus Events.</p>
+{% endblock %}
 
-{% if not dept_code %}
-<div class="card" style="max-width:520px;margin-top:16px">
-  <h3>Set your department</h3>
-  <p class="meta">Department-only events are shown to students of that department. You can set this once.</p>
-  <form method="post" action="{{ url_for('student.set_department') }}" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
-    <div class="field" style="flex:1;min-width:220px">
-      <label for="department">Department</label>
-      <select id="department" name="department" required>
-        <option value="">Select department</option>
-        {% for code, d in departments.items() %}
-          <option value="{{ code }}">{{ d.name }}</option>
-        {% endfor %}
-      </select>
+{% block content %}
+{% set parts = user.name.split() %}
+<section class="pf-hero">
+  <span class="pf-avatar" aria-hidden="true">{{ parts[0][:1]|upper }}{{ (parts[1][:1]|upper) if parts|length > 1 else '' }}</span>
+  <div class="pf-hero-text">
+    <h2>{{ user.name }}</h2>
+    <p>{{ user.email }}</p>
+    <div class="pf-chips">
+      <span class="pf-chip">{{ icon('cap', 14) }} Student</span>
+      <span class="pf-chip">{{ icon('book', 14) }} {{ departments[dept_code].name if dept_code else (user.department or 'Department not set') }}</span>
     </div>
-    <button class="btn" type="submit">Save</button>
-  </form>
+  </div>
+  <a class="pf-edit-btn" href="#edit-profile">{{ icon('edit', 16) }} Edit profile</a>
+</section>
+
+<div class="pf-grid">
+  <section class="pf-card" aria-labelledby="pf-details-h">
+    <h3 id="pf-details-h">{{ icon('user', 18) }} Personal details</h3>
+    <dl class="pf-list">
+      <div><dt>{{ icon('user', 15) }} Full name</dt><dd>{{ user.name }}</dd></div>
+      <div><dt>{{ icon('mail', 15) }} Email</dt><dd>{{ user.email }}</dd></div>
+      <div><dt>{{ icon('phone', 15) }} Phone</dt><dd>{{ user.phone or 'Not added' }}</dd></div>
+      <div><dt>{{ icon('book', 15) }} Department</dt><dd>{{ departments[dept_code].name if dept_code else (user.department or 'Not set') }}</dd></div>
+      <div><dt>{{ icon('shield', 15) }} Role</dt><dd class="cap">{{ user.role }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="pf-card pf-edit" id="edit-profile" aria-labelledby="pf-edit-h">
+    <h3 id="pf-edit-h">{{ icon('edit', 18) }} Edit your details</h3>
+    <form class="pf-form" method="post" action="{{ url_for('student.edit_profile') }}">
+      <p class="req-note">Fields marked <b>*</b> are required.</p>
+      <div class="field">
+        <label for="name">Full name</label>
+        <input type="text" id="name" name="name" value="{{ user.name }}" required pattern="{{ name_pattern }}" maxlength="60" title="{{ name_hint }}" autocomplete="name">
+      </div>
+      <div class="field">
+        <label for="phone">Phone</label>
+        <input type="tel" id="phone" name="phone" value="{{ user.phone or '' }}" required maxlength="10" minlength="10" inputmode="numeric" pattern="{{ phone_pattern }}" title="{{ phone_hint }}" autocomplete="tel" placeholder="10-digit mobile number">
+      </div>
+      <p class="pf-note">Your email and role cannot be changed here.</p>
+      <div class="pf-actions">
+        <button class="btn" type="submit">{{ icon('check', 16) }} Save changes</button>
+        <a class="btn btn-quiet" href="{{ url_for('student.profile') }}">Cancel</a>
+      </div>
+    </form>
+  </section>
+
+  {% if not dept_code %}
+  <section class="pf-card" aria-labelledby="pf-dept-h">
+    <h3 id="pf-dept-h">{{ icon('book', 18) }} Set your department</h3>
+    <p class="pf-note">Department-only events are shown to students of that department. You can set this once.</p>
+    <form class="pf-form" method="post" action="{{ url_for('student.set_department') }}">
+      <div class="field">
+        <label for="department">Department</label>
+        <select id="department" name="department" required>
+          <option value="">Select department</option>
+          {% for code, d in departments.items() %}
+            <option value="{{ code }}">{{ d.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="pf-actions"><button class="btn" type="submit">Save department</button></div>
+    </form>
+  </section>
+  {% endif %}
 </div>
-{% endif %}
 {% endblock %}

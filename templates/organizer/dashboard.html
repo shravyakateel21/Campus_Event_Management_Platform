@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "panel.html" %}
 {% block title %}My events · Campus Events{% endblock %}
 {% block content %}
 <div class="split">
@@ -36,7 +36,7 @@
         <td>{{ e.start_datetime|dt }}</td>
         <td><span class="tag tag-{{ e.status }}">{{ e.status }}</span>
           {% if e.review_note %}<div class="meta">{{ e.review_note }}</div>{% endif %}</td>
-        <td class="num">{{ e.registered_count }} / {{ e.capacity }}</td>
+        <td class="num">{{ e.seats_taken }} / {{ e.capacity }}{% if e.team_event %} teams{% endif %}</td>
         <td class="num">{{ e.attended_count }}</td>
         {% if show_actions %}
         <td>

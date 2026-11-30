@@ -1,5 +1,5 @@
 <!-- templates/admin/events.html -->
-{% extends "base.html" %}
+{% extends "panel.html" %}
 {% block title %}Events · Administration{% endblock %}
 {% block content %}
 <h1>All events</h1>
@@ -26,6 +26,7 @@
       {% for e in events %}
       <tr>
         <td><a href="{{ url_for('organizer.event_detail', event_id=e.id) }}">{{ e.title }}</a>
+            {% if e.team_event %}<span class="tag">Team event</span>{% endif %}
             <div class="meta">{{ e.venue }}</div></td>
         <td>{{ e.start_datetime|dt }}</td>
         <td>{{ e.organizer_name }}</td>

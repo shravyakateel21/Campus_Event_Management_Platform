@@ -1,0 +1,59 @@
+{% extends "panel.html" %}
+{% block title %}Attendance · Campus Events{% endblock %}
+{% block page_head %}
+  <h1>Attendance</h1>
+  <p>{{ 'Turn-out for every approved event.' if g.user.role == 'admin' else 'See who turned up at your events.' }}</p>
+{% endblock %}
+{% block content %}
+<div class="grid grid-4">
+  <div class="stat"><b>{{ totals.events }}</b><span>Approved events</span></div>
+  <div class="stat"><b>{{ totals.live }}</b><span>Running now</span></div>
+  <div class="stat"><b>{{ totals.present }} <small class="att-of">of {{ totals.registered }}</small></b><span>Students present (started events)</span></div>
+  <div class="stat"><b>{{ totals.pct }}%</b><span>Overall turn-out</span></div>
+</div>
+
+<div class="att-filters" role="tablist" aria-label="Filter events">
+  {% for key, label in (('all','All'),('live','Live now'),('upcoming','Upcoming'),('ended','Ended')) %}
+    <a class="att-chip {{ 'on' if show == key }}" href="{{ url_for('organizer.attendance_overview', show=key) }}">{{ label }}</a>
+  {% endfor %}
+</div>
+
+{% if events %}
+<div class="table-wrap">
+  <table>
+    <thead><tr>
+      <th>Event</th>{% if g.user.role == 'admin' %}<th>Organizer</th>{% endif %}<th>When</th><th>Status</th>
+      <th class="num">Registered</th><th class="num">Present</th><th style="min-width:170px">Turn-out</th><th></th>
+    </tr></thead>
+    <tbody>
+      {% for e in events %}
+      <tr>
+        <td>{% if e.phase == 'upcoming' %}<b>{{ e.title }}</b>{% else %}<a href="{{ url_for('organizer.event_attendance', event_id=e.id) }}">{{ e.title }}</a>{% endif %}<div class="meta">{{ e.venue }}</div></td>
+        {% if g.user.role == 'admin' %}<td>{{ e.organizer_name }}</td>{% endif %}
+        <td>{{ e.start_datetime|dt('%d %b %Y, %I:%M %p') }}</td>
+        <td><span class="att-phase att-{{ e.phase }}">{% if e.phase == 'live' %}<i></i>{% endif %}{{ {'live':'Live','upcoming':'Upcoming','ended':'Ended'}[e.phase] }}</span></td>
+        <td class="num">{{ e.registered }}</td>
+        <td class="num">{{ e.present }}</td>
+        <td>
+          {% if e.phase == 'upcoming' %}<span class="meta">Not started</span>
+          {% else %}
+            <div class="att-meter"><div class="bar"><i style="width:{{ e.pct }}%"></i></div><b>{{ e.pct }}%</b></div>
+          {% endif %}
+        </td>
+        <td>
+          {% if e.phase == 'upcoming' %}
+            <button class="btn btn-small" type="button" disabled title="Opens when the event starts">Track</button>
+          {% else %}
+            <a class="btn btn-outline btn-small" href="{{ url_for('organizer.event_attendance', event_id=e.id) }}">Track</a>
+            <a class="btn btn-quiet btn-small" href="{{ url_for('organizer.event_results', event_id=e.id) }}">Results</a>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+  <div class="empty"><p>No events match this filter.</p></div>
+{% endif %}
+{% endblock %}

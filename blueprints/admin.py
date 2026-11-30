@@ -3,14 +3,19 @@
 import re
 from datetime import datetime
 
-from flask import (Blueprint, flash, g, redirect, render_template, request,
-                   url_for)
+from flask import (Blueprint, Response, current_app, flash, g, redirect,
+                   render_template, request, url_for)
 from werkzeug.security import generate_password_hash
 
 import db
 import departments
+import csv
+import empty_events
+import io
+import results
+import teams
 from blueprints.organizer import _read_event_form
-from security import ROLES, password_error, role_required
+from security import ROLES, name_error, password_error, phone_error, role_required
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -35,12 +40,23 @@ def dashboard():
         " WHERE e.status = 'pending' AND u.role <> 'admin' ORDER BY e.start_datetime")
     upcoming = db.query_all(
         "SELECT e.*, u.name AS organizer_name,"
-        " (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.status='registered') AS registered_count"
+        " (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.status='registered') AS registered_count,"
+        " " + teams.SEATS_TAKEN_SQL + " AS seats_taken"
         " FROM events e JOIN users u ON u.id = e.organizer_id"
         " WHERE e.status = 'approved' AND e.end_datetime >= NOW()"
         " ORDER BY e.start_datetime LIMIT 8")
+    at_risk = empty_events.at_risk(current_app.config["EMPTY_EVENT_WARN_HOURS"])
     return render_template("admin/dashboard.html", stats=stats, pending=pending,
-                           upcoming=upcoming)
+                           upcoming=upcoming, at_risk=at_risk)
+
+
+@admin_bp.route("/alerts/<int:alert_id>/dismiss", methods=["POST"])
+@role_required("admin")
+def dismiss_alert(alert_id):
+    """Hide an alert once the administrator has seen it."""
+    db.execute("UPDATE admin_alerts SET dismissed_at = NOW() WHERE id = %s AND dismissed_at IS NULL",
+               (alert_id,))
+    return redirect(request.referrer or url_for("admin.dashboard"))
 
 
 @admin_bp.route("/events")
@@ -61,7 +77,7 @@ def events():
 
 EVENT_FIELDS = ("title", "description", "category", "venue", "start_datetime", "end_datetime",
                 "registration_deadline", "capacity", "wifi_ssid", "wifi_cidr", "wifi_public_ip",
-                "department", "open_to_all")
+                "department", "department2", "open_to_all", "team_event")
 
 
 @admin_bp.route("/events/new", methods=["GET", "POST"])
@@ -76,6 +92,7 @@ def create_event():
     form["capacity"] = "100"
     form["organizer_id"] = str(g.user["id"])
     form["department"] = departments.DEFAULT_DEPARTMENT
+    form.update(team_min="2", team_max="4", min_teams="2")
 
     if request.method == "POST":
         form, errors, values = _read_event_form()
@@ -95,8 +112,9 @@ def create_event():
         db.execute(
             "INSERT INTO events (title, description, category, venue, start_datetime,"
             " end_datetime, registration_deadline, capacity, wifi_ssid, wifi_cidr,"
-            " wifi_public_ip, department, open_to_all, organizer_id, status)"
-            " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'approved')",
+            " wifi_public_ip, department, open_to_all, department2, team_event, team_min, team_max,"
+            " min_teams, organizer_id, status)"
+            " VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,'approved')",
             values + (owner_id,))
         flash(f"'{form['title']}' has been added and is visible to students.", "success")
         return redirect(url_for("admin.events"))
@@ -208,10 +226,16 @@ def create_user():
         password = request.form.get("password", "")
 
         errors = []
-        if len(form["name"]) < 3:
-            errors.append("Enter the full name.")
-        if not EMAIL_RE.match(form["email"]):
+        problem = name_error(form["name"], "full name")
+        if problem:
+            errors.append(problem)
+        if not EMAIL_RE.match(form["email"]) or len(form["email"]) > 120:
             errors.append("Enter a valid email address.")
+        problem = phone_error(form["phone"], required=True)
+        if problem:
+            errors.append(problem)
+        if not form["department"] or len(form["department"]) > 60:
+            errors.append("Enter the department (up to 60 characters).")
         if form["role"] not in ROLES:
             errors.append("Choose a role.")
         problem = password_error(password)
@@ -258,7 +282,7 @@ def toggle_user(user_id):
 @role_required("admin")
 def reports():
     per_event = db.query_all(
-        "SELECT e.id, e.title, e.category, e.start_datetime, e.status, u.name AS organizer_name,"
+        "SELECT e.id, e.title, e.category, e.start_datetime, e.end_datetime, e.status, u.name AS organizer_name,"
         " (SELECT COUNT(*) FROM registrations r WHERE r.event_id = e.id AND r.status='registered') AS registered_count,"
         " (SELECT COUNT(*) FROM attendance a WHERE a.event_id = e.id) AS attended_count,"
         " (SELECT ROUND(AVG(f.rating),2) FROM feedback f WHERE f.event_id = e.id) AS avg_rating,"
@@ -280,5 +304,29 @@ def reports():
         " FROM attendance a JOIN users u ON u.id = a.student_id"
         " GROUP BY u.id, u.name ORDER BY events_attended DESC, u.name LIMIT 10")
 
+    winners = results.all_winners()
+    first_prize = {}
+    for w in winners:
+        if w["prize"] == "1st":
+            first_prize[w["event_id"]] = w["name"]
+    for row in per_event:
+        row["first_prize"] = first_prize.get(row["id"])
+
     return render_template("admin/reports.html", per_event=per_event,
-                           by_category=by_category, top_students=top_students)
+                           by_category=by_category, top_students=top_students,
+                           winners=winners)
+
+
+@admin_bp.route("/reports/winners.csv")
+@role_required("admin")
+def winners_csv():
+    """Prize winners of every event, with scores (administrators only)."""
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["Event", "Date", "Prize", "Winner / Team", "Team members", "Department", "Score"])
+    for w in results.all_winners():
+        writer.writerow([w["event_title"], w["event_date"].strftime("%Y-%m-%d"), w["prize_label"],
+                         w["name"], ", ".join(w["members"]), w["department"] or "",
+                         "" if w["score"] is None else int(w["score"])])
+    return Response(buffer.getvalue(), mimetype="text/csv",
+                    headers={"Content-Disposition": "attachment; filename=prize-winners.csv"})

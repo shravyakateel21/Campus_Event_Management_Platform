@@ -1,0 +1,79 @@
+<!-- templates/student/team_attendance.html : attendance for a team event -->
+{% extends "student/shell.html" %}
+{% block title %}Team attendance · {{ event.title }}{% endblock %}
+{% block content %}
+<div class="attendance">
+  <div>
+    <h1>Mark team attendance</h1>
+    <p class="lede">{{ event.title }} · {{ event.venue }} · {{ event.start_datetime|dt }}</p>
+  </div>
+
+  <div class="notice {{ 'notice-ok' if verified else 'notice-bad' }}">
+    <h3>{{ 'On the event network' if verified else 'Not on the event network' }}</h3>
+    <p>{{ network_message }}</p>
+  </div>
+
+  <div class="card">
+    <h3>Network check</h3>
+    <div class="net-line"><span>Required Wi-Fi</span><b>{{ event.wifi_ssid or 'Campus network' }}</b></div>
+    <div class="net-line"><span>Your address</span><b>{{ client_ip }}</b></div>
+    <div class="net-line"><span>Attendance window</span><b>{{ opens_at|dt('%I:%M %p') }} to {{ closes_at|dt('%I:%M %p') }}</b></div>
+  </div>
+
+  {% if blockers %}
+    <div class="notice notice-warn">
+      <h3>Not open for you yet</h3>
+      {% for item in blockers %}<p>{{ item }}</p>{% endfor %}
+    </div>
+  {% endif %}
+
+  {% if team %}
+  <div class="card">
+    <div class="split">
+      <h3>Team "{{ team.name }}"</h3>
+      <span class="meta">{{ team.members|length }} member{{ 's' if team.members|length != 1 }}</span>
+    </div>
+    <p class="meta" style="margin:0 0 12px">The team leader marks everyone who is present. If the leader cannot,
+       any other member of the team can do it.</p>
+    <ul class="team-att">
+      {% for m in team.members %}
+        <li class="{{ 'done' if m.mark }}">
+          <span class="team-att-name">
+            <span class="team-att-line">
+              <b>{{ m.name }}</b>
+              {% if m.is_leader %}<span class="tag tag-accent">Leader</span>{% endif %}
+              {% if m.id == g.user.id %}<span class="tag">You</span>{% endif %}
+            </span>
+            {% if m.mark %}
+              <small>Present · {{ m.mark.marked_at|dt('%I:%M %p') }}{% if m.mark.marked_by_name %} · marked by {{ m.mark.marked_by_name }}{% endif %}</small>
+            {% else %}
+              <small>Not marked yet</small>
+            {% endif %}
+          </span>
+          {% if m.mark %}
+            <span class="tag tag-approved">Present</span>
+          {% else %}
+            <form method="post">
+              <input type="hidden" name="member_id" value="{{ m.id }}">
+              <button class="btn btn-small" type="submit" {% if not verified or blockers %}disabled{% endif %}>Mark present</button>
+            </form>
+          {% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if team.members|selectattr('mark', 'none')|list|length > 1 %}
+      <form method="post" style="margin-top:14px">
+        <input type="hidden" name="all" value="1">
+        <button class="btn btn-outline" type="submit" {% if not verified or blockers %}disabled{% endif %}>Mark all present</button>
+      </form>
+    {% endif %}
+    {% if not verified %}
+      <p class="hint">Join {{ event.wifi_ssid or 'the venue Wi-Fi' }} and
+        <a href="{{ url_for('student.attendance', event_id=event.id) }}">check again</a>.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <p><a href="{{ url_for('student.event_detail', event_id=event.id) }}">Back to event</a></p>
+</div>
+{% endblock %}

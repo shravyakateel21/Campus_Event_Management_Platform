@@ -1,0 +1,32 @@
+{% extends "panel.html" %}
+{% block title %}{{ team.name }} · {{ event.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('teams.team_list', event_id=event.id) }}">&larr; All teams</a></p>
+<span class="tag {{ 'tag-approved' if complete else 'tag-pending' }}">{{ 'Complete team' if complete else 'Incomplete team' }}</span>
+<h1>{{ team.name }}</h1>
+<p class="lede">{{ event.title }} · {{ members|length }} member{{ '' if members|length == 1 else 's' }}
+  (needs at least {{ event.team_min }}, at most {{ event.team_max }})</p>
+
+{% if not complete %}
+  <div class="notice notice-warn">
+    <h3>This team is not valid yet</h3>
+    <p>It has {{ members|length }} of the {{ event.team_min }} members required. It does not count towards the
+       minimum of {{ event.min_teams }} complete teams, and its members cannot mark attendance until it is complete.</p>
+  </div>
+{% endif %}
+
+<div class="table-wrap" style="margin-top:16px">
+  <table>
+    <thead><tr><th class="num">#</th><th>Student name</th><th>Role</th></tr></thead>
+    <tbody>
+      {% for m in members %}
+      <tr>
+        <td class="num">{{ loop.index }}</td>
+        <td>{{ m.name }}</td>
+        <td>{{ 'Team leader' if m.is_leader else 'Member' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

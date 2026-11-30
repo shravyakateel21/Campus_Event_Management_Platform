@@ -1,9 +1,9 @@
 <!-- templates/student/certificates.html -->
-{% extends "base.html" %}
+{% extends "student/shell.html" %}
 {% block title %}Certificates · Campus Events{% endblock %}
 {% block content %}
 <h1>Certificates</h1>
-<p class="lede">A certificate is issued for every event where your attendance was recorded, once the event has ended and you have submitted your feedback.</p>
+<p class="lede">A certificate is issued for every event where your attendance was recorded, once the event has ended, you have submitted your feedback and the organizer has updated the results. It is then e-mailed to you as well.</p>
 
 {% if rows %}
 <div class="table-wrap">
@@ -12,14 +12,17 @@
     <tbody>
       {% for r in rows %}
       <tr>
-        <td>{{ r.title }}</td>
+        <td>{{ r.title }}
+          {% if r.prize_label %}<div><span class="tag tag-accent">🏆 {{ r.prize_label }}</span></div>{% endif %}</td>
         <td>{{ r.start_datetime|dt('%d %b %Y') }}</td>
         <td>{{ r.certificate_code or 'Not issued yet' }}</td>
         <td>
           {% if r.end_datetime >= now %}
             <span class="tag tag-pending">After the event</span>
-          {% elif r.feedback_id %}
+          {% elif r.feedback_id and r.ready %}
             <a class="btn btn-outline btn-small" href="{{ url_for('student.certificate_download', event_id=r.id) }}">PDF</a>
+          {% elif r.feedback_id %}
+            <span class="tag tag-pending" title="The organizer has not updated the results yet">Waiting for results</span>
           {% else %}
             {# no feedback yet: the click opens a pop-up (the link still works without JavaScript) #}
             <a class="btn btn-outline btn-small js-need-feedback"
@@ -33,7 +36,7 @@
   </table>
 </div>
 
-<dialog id="feedback-dialog" style="max-width:420px;width:90%;border:1px solid #d9dff0;border-radius:14px;padding:24px">
+<dialog id="feedback-dialog">
   <h3 style="margin-top:0">Feedback needed</h3>
   <p style="margin:0 0 18px">Please submit your feedback for <b id="fd-title"></b> before downloading the certificate.</p>
   <div style="display:flex;gap:8px;justify-content:flex-end">

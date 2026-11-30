@@ -81,10 +81,13 @@ def _signature_block(pdf, centre_x, name, title, signature_file, regular, bold):
     pdf.setFont(bold, 11.5)
     pdf.drawCentredString(centre_x, y, title)
 
-def build_certificate_pdf(*, student, event, certificate, college_name, signatory=None):
+def build_certificate_pdf(*, student, event, certificate, college_name, signatory=None, prize=None):
     """Render the certificate and return it as a BytesIO ready to send.
     (college_name and signatory are kept so existing calls keep working;
-    the college name, department and signatories are part of the design picture.)"""
+    the college name, department and signatories are part of the design picture.)
+    The certificate is always the normal "Certificate of Participation". When `prize` is given
+    ({"code", "label", "team"}) the sentence also says the student/team won it (for example: and won the First Prize).
+    """
     regular, bold = _fonts()
     buffer = BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=(PAGE_W, PAGE_H))
@@ -134,7 +137,12 @@ def build_certificate_pdf(*, student, event, certificate, college_name, signator
     else:  # multi-day event: show both the first and the last day
         held_on = f"held from {start.strftime('%d %B %Y')} to {end.strftime('%d %B %Y')}"
     venue = event.get("venue") or "the campus"
-    html = (f"has actively participated in <b>{_esc(event['title'])}</b> "
+    won = ""
+    if prize:
+        ordinal = {"1st": "First Prize", "2nd": "Second Prize", "3rd": "Third Prize"}.get(prize["code"])
+        won = (f" and won the <b>{ordinal}</b>" if ordinal else " and received a")
+    # "has actively participated in <event> and won the <prize> held on <date> ..." (no team name)
+    html = (f"has actively participated in <b>{_esc(event['title'])}</b>{won} "
             f"{held_on} at {_esc(venue)}, organized by the Department of "
             f"{_esc(dept['name'])}, {COLLEGE_LINE}.")
     area_w, area_h = 930, 112

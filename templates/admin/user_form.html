@@ -1,14 +1,15 @@
 <!-- templates/admin/user_form.html -->
-{% extends "base.html" %}
+{% extends "panel.html" %}
 {% block title %}Add user · Administration{% endblock %}
 {% block content %}
 <h1>Add an account</h1>
 <p class="lede">Use this for organizers and administrators. Share the password with them and ask them to change it after the first login.</p>
 
 <form class="form" method="post">
+  <p class="req-note">Fields marked <b>*</b> are required.</p>
   <div class="field">
     <label for="name">Full name</label>
-    <input type="text" id="name" name="name" value="{{ form.name }}" required>
+    <input type="text" id="name" name="name" value="{{ form.name }}" required pattern="{{ name_pattern }}" maxlength="60" title="{{ name_hint }}">
   </div>
   <div class="field">
     <label for="email">College email</label>
@@ -31,7 +32,8 @@
   <div class="row-2">
     <div class="field">
       <label for="phone">Phone</label>
-      <input type="text" id="phone" name="phone" value="{{ form.phone }}">
+      <input type="tel" id="phone" name="phone" value="{{ form.phone }}" required inputmode="numeric"
+             pattern="{{ phone_pattern }}" maxlength="10" minlength="10" title="{{ phone_hint }}" placeholder="10-digit mobile number">
     </div>
     <div class="field">
       <label for="password">Temporary password</label>

@@ -35,8 +35,12 @@ class Config:
     # Attendance rules
     # How long before the start time the attendance page opens, and how long
     # after the end time it stays open (both in minutes).
-    ATTENDANCE_OPENS_BEFORE_MIN = _int("ATTENDANCE_OPENS_BEFORE_MIN", 30)
+    ATTENDANCE_OPENS_BEFORE_MIN = _int("ATTENDANCE_OPENS_BEFORE_MIN", 0)   # 0 = button stays disabled until the event starts
     ATTENDANCE_CLOSES_AFTER_MIN = _int("ATTENDANCE_CLOSES_AFTER_MIN", 30)
+
+    # Events with nobody registered are cancelled when they are due to start.
+    EMPTY_EVENT_CHECK_SECONDS = _int("EMPTY_EVENT_CHECK_SECONDS", 60)   # how often the app checks
+    EMPTY_EVENT_WARN_HOURS = _int("EMPTY_EVENT_WARN_HOURS", 24)         # admin dashboard warns this far ahead
 
     # Number of reverse proxies in front of Flask. 0 when Flask is reached
     # directly (the usual college-LAN setup). Only raise this if you run

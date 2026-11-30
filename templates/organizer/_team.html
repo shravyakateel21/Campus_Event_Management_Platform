@@ -1,0 +1,28 @@
+{# Team settings and team names on the organizer / admin event page. Included by organizer/event_detail.html #}
+{% if event.team_event %}
+<div class="card" style="margin-top:16px">
+  <h3>Team event</h3>
+  <div class="net-line"><span>Team size</span><b>{{ event.team_min }} to {{ event.team_max }} members</b></div>
+  <div class="net-line"><span>Minimum complete teams</span><b>{{ event.min_teams }}</b></div>
+</div>
+{% endif %}
+
+{% if event.team_event and team_info %}
+<div class="card" style="margin-top:16px">
+  <h3>Teams</h3>
+  <p class="meta" style="margin:0 0 10px">{{ team_info.total }} registered · {{ team_info.complete }} complete ·
+    {{ event.min_teams }} complete needed.
+    <b>{{ 'The event can go ahead.' if team_info.confirmed else 'Not enough complete teams yet.' }}</b></p>
+  {% if team_info.teams %}
+    <ul class="team-list">
+      {% for t in team_info.teams %}
+        <li><a href="{{ url_for('teams.team_detail', event_id=event.id, team_id=t.id) }}">{{ t.name }}</a></li>
+      {% endfor %}
+    </ul>
+    <p class="meta" style="margin:8px 0 0">Click a team name to see its members.
+      <a href="{{ url_for('teams.team_list', event_id=event.id) }}">Open the team page</a></p>
+  {% else %}
+    <p class="meta" style="margin:0">No team has registered yet.</p>
+  {% endif %}
+</div>
+{% endif %}

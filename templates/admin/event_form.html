@@ -1,10 +1,11 @@
-{% extends "base.html" %}
+{% extends "panel.html" %}
 {% block title %}Add event · Administration{% endblock %}
 {% block content %}
 <h1>Add an event</h1>
 <p class="lede">Events you add are approved immediately and shown to students.</p>
 
 <form class="form" method="post">
+  <p class="req-note">Fields marked <b>*</b> are required.</p>
   <fieldset>
     <legend>About the event</legend>
     <div class="field">
@@ -35,6 +36,16 @@
   <span class="hint">The HOD of this department signs the participation certificates.</span>
 </div>
     <div class="field">
+  <label for="department2">Second department (optional)</label>
+  <select id="department2" name="department2">
+    <option value="">None</option>
+    {% for code, d in departments.items() %}
+      <option value="{{ code }}" {% if form.department2 == code %}selected{% endif %}>{{ d.name }}</option>
+    {% endfor %}
+  </select>
+  <span class="hint">Use this when two departments share the event (for example MCA and CSE). Students of both can see and register when "Open to all" is unticked.</span>
+</div>
+    <div class="field">
   <label style="display:flex;gap:8px;align-items:center;font-weight:600">
     <input type="checkbox" name="open_to_all" value="1" {% if form.open_to_all %}checked{% endif %} style="width:auto">
     Open to students of all departments
@@ -62,42 +73,48 @@
     <div class="row-2">
       <div class="field">
         <label for="start_datetime">Starts</label>
-        <input type="datetime-local" id="start_datetime" name="start_datetime" value="{{ form.start_datetime }}" required>
+        <input type="datetime-local" id="start_datetime" name="start_datetime" value="{{ form.start_datetime }}" min="{{ now.strftime('%Y-%m-%dT%H:%M') }}" required>
       </div>
       <div class="field">
         <label for="end_datetime">Ends</label>
-        <input type="datetime-local" id="end_datetime" name="end_datetime" value="{{ form.end_datetime }}" required>
+        <input type="datetime-local" id="end_datetime" name="end_datetime" value="{{ form.end_datetime }}" min="{{ now.strftime('%Y-%m-%dT%H:%M') }}" required>
       </div>
     </div>
     <div class="row-2">
       <div class="field">
         <label for="registration_deadline">Registration closes</label>
-        <input type="datetime-local" id="registration_deadline" name="registration_deadline" value="{{ form.registration_deadline }}" required>
+        <input type="datetime-local" id="registration_deadline" name="registration_deadline" value="{{ form.registration_deadline }}" min="{{ now.strftime('%Y-%m-%dT%H:%M') }}" required>
       </div>
       <div class="field">
         <label for="capacity">Seats</label>
         <input type="number" id="capacity" name="capacity" min="1" value="{{ form.capacity }}" required>
+        <span class="hint">On a team event one team uses one seat, however many members it has.</span>
       </div>
     </div>
   </fieldset>
+
+  {% include "_team_fields.html" %}
 
   <fieldset>
     <legend>Wi-Fi attendance</legend>
     <p class="hint" style="margin:0">A student can mark attendance only from an address inside the range you set here, so the device has to be on the venue network. Ask the network admin for the range of the access point covering the venue.</p>
     <div class="field">
-      <label for="wifi_ssid">Wi-Fi name shown to students</label>
-      <input type="text" id="wifi_ssid" name="wifi_ssid" value="{{ form.wifi_ssid }}" placeholder="Campus-WiFi">
-    </div>
-    <div class="field">
-      <label for="wifi_cidr">Permitted network range</label>
-      <input type="text" id="wifi_cidr" name="wifi_cidr" value="{{ form.wifi_cidr }}" placeholder="10.10.4.0/22, 192.168.20.0/24">
-      <span class="hint">One or more ranges in CIDR form, separated by commas.</span>
-    </div>
-    <div class="field">
-      <label for="wifi_public_ip">Campus gateway IP (fallback)</label>
-      <input type="text" id="wifi_public_ip" name="wifi_public_ip" value="{{ form.wifi_public_ip }}" placeholder="103.21.58.14">
-      <span class="hint">Use only if the college routes all Wi-Fi traffic through one public address.</span>
-    </div>
+  <label for="wifi_ssid">Wi-Fi name shown to students</label>
+  <input type="text" id="wifi_ssid" name="wifi_ssid" value="{{ form.wifi_ssid }}"
+         placeholder="Campus-WiFi" maxlength="64" required>
+</div>
+<div class="field">
+  <label for="wifi_cidr">Permitted network range</label>
+  <input type="text" id="wifi_cidr" name="wifi_cidr" value="{{ form.wifi_cidr }}"
+         placeholder="10.10.4.0/22, 192.168.20.0/24" required>
+  <span class="hint">One or more ranges in CIDR form, separated by commas.</span>
+</div>
+<div class="field">
+  <label for="wifi_public_ip">Campus gateway IP (fallback) <span class="hint">(optional)</span></label>
+  <input type="text" id="wifi_public_ip" name="wifi_public_ip" value="{{ form.wifi_public_ip }}"
+         placeholder="103.21.58.14">
+  <span class="hint">Use only if the college routes all Wi-Fi traffic through one public address.</span>
+</div>
   </fieldset>
 
   <div style="display:flex;gap:10px;flex-wrap:wrap">
@@ -105,4 +122,20 @@
     <a class="btn btn-quiet" href="{{ url_for('admin.events') }}">Cancel</a>
   </div>
 </form>
+
+<script>
+/* Date rules: nothing earlier than now; the end is not before the start; registration closes by the start. */
+(function () {
+  var start = document.getElementById("start_datetime");
+  var end = document.getElementById("end_datetime");
+  var close = document.getElementById("registration_deadline");
+  if (!start || !end || !close) return;
+  function sync() {
+    if (start.value) { end.min = start.value; close.max = start.value; }
+    else { end.min = start.min; close.removeAttribute("max"); }
+  }
+  start.addEventListener("input", sync);
+  sync();
+})();
+</script>
 {% endblock %}

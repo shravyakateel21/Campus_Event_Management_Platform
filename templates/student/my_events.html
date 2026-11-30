@@ -1,5 +1,5 @@
 <!-- templates/student/my_events.html -->
-{% extends "base.html" %}
+{% extends "student/shell.html" %}
 {% block title %}My events · Campus Events{% endblock %}
 {% block content %}
 <h1>My events</h1>
@@ -35,8 +35,11 @@
             {% endif %}
           {% elif e.attended and not e.feedback_given %}
             <a class="btn btn-outline btn-small" href="{{ url_for('student.feedback', event_id=e.id) }}">Give feedback</a>
-          {% elif e.attended %}
+          {% elif e.attended and e.certificate_ready %}
             <a class="btn btn-outline btn-small" href="{{ url_for('student.certificate_download', event_id=e.id) }}">Certificate</a>
+          {% elif e.attended %}
+            <button class="btn btn-outline btn-small" type="button" disabled
+                    title="Available once the organizer updates the results">After results</button>
           {% else %}
             &mdash;
           {% endif %}

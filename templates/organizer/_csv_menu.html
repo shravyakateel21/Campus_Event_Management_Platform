@@ -1,0 +1,15 @@
+{# "Download CSV" menu: tick only the columns you need. Defaults are the lean set. #}
+<details class="csv-menu">
+  <summary class="btn btn-outline">Download CSV</summary>
+  <form class="csv-pop" method="get" action="{{ url_for('organizer.attendance_csv', event_id=event.id) }}">
+    <b>Columns to include</b>
+    <input type="hidden" name="cols" value="name">
+    <label class="csv-opt"><input type="checkbox" checked disabled> Name <small>(always)</small></label>
+    {% for key, label, on in csv_cols %}
+      {% if key != 'team' or event.team_event %}
+        <label class="csv-opt"><input type="checkbox" name="cols" value="{{ key }}" {% if on %}checked{% endif %}> {{ label }}</label>
+      {% endif %}
+    {% endfor %}
+    <button class="btn btn-small" type="submit">Download</button>
+  </form>
+</details>

@@ -1,5 +1,5 @@
 <!-- templates/student/event_detail.html -->
-{% extends "base.html" %}
+{% extends "student/shell.html" %}
 {% block title %}{{ event.title }} · Campus Events{% endblock %}
 {% block content %}
 <span class="tag tag-accent">{{ event.category }}</span>
@@ -12,9 +12,9 @@
     <div class="net-line"><span>Starts</span><b>{{ event.start_datetime|dt }}</b></div>
     <div class="net-line"><span>Ends</span><b>{{ event.end_datetime|dt }}</b></div>
     <div class="net-line"><span>Venue</span><b>{{ event.venue }}</b></div>
-    <div class="net-line"><span>Seats</span><b>{{ event.registered_count }} / {{ event.capacity }}</b></div>
+    <div class="net-line"><span>{{ 'Team seats' if event.team_event else 'Seats' }}</span><b>{{ event.seats_taken }} / {{ event.capacity }}</b></div>
     <div class="net-line"><span>Registration closes</span><b>{{ event.registration_deadline|dt }}</b></div>
-    <div class="net-line"><span>Open to</span><b>{% if event.open_to_all %}All departments{% else %}{{ departments[event.department].name if event.department in departments else event.department }} students only{% endif %}</b></div>
+    <div class="net-line"><span>Open to</span><b>{% if event.open_to_all %}All departments{% else %}{{ departments[event.department].name if event.department in departments else event.department }}{% if event.department2 and event.department2 in departments %} and {{ departments[event.department2].name }}{% endif %} students only{% endif %}</b></div>
     {% if event.wifi_ssid %}
       <div class="net-line"><span>Attendance network</span><b>{{ event.wifi_ssid }}</b></div>
     {% endif %}
@@ -36,11 +36,14 @@
       <li><span class="mark {{ 'yes' if event.my_feedback else 'no' }}">{{ '+' if event.my_feedback else '-' }}</span>
         <span>Feedback {{ 'submitted' if event.my_feedback else 'not submitted' }}</span></li>
       <li><span class="mark {{ 'yes' if event.my_certificate else 'no' }}">{{ '+' if event.my_certificate else '-' }}</span>
-        <span>Certificate {{ event.my_certificate.certificate_code if event.my_certificate else 'issued once attendance is recorded' }}</span></li>
+        <span>Certificate
+        {%- if event.my_certificate %} {{ event.my_certificate.certificate_code }}
+        {%- elif event.my_feedback and not event.certificate_ready %} will be released once the organizer updates the results
+        {%- else %} issued after your feedback and the updated results{% endif %}</span></li>
     </ul>
 
     <div class="event-actions">
-      {% if can_register %}
+      {% if can_register and not event.team_event %}
         <form method="post" action="{{ url_for('student.register_for_event', event_id=event.id) }}">
           <button class="btn" type="submit">Register</button>
         </form>
@@ -63,7 +66,12 @@
           {% else %}
             <a class="btn btn-outline" href="{{ url_for('student.feedback', event_id=event.id) }}">Give feedback</a>
           {% endif %}
-          <a class="btn btn-outline" href="{{ url_for('student.certificate_download', event_id=event.id) }}">Download certificate</a>
+          {% if event.certificate_ready or not event.my_feedback %}
+            <a class="btn btn-outline" href="{{ url_for('student.certificate_download', event_id=event.id) }}">Download certificate</a>
+          {% else %}
+            <button class="btn btn-outline" type="button" disabled
+                    title="Available once the organizer updates the results">Certificate after results</button>
+          {% endif %}
         {% elif event.my_attendance %}
           <button class="btn btn-outline" type="button" disabled
                   title="Available after the event ends on {{ event.end_datetime|dt('%d %b, %I:%M %p') }}">Download certificate</button>
@@ -71,15 +79,26 @@
         {# Cancel is offered only before the event starts; after that nothing is shown #}
         {% if event.start_datetime > now and not event.my_attendance %}
           <form method="post" action="{{ url_for('student.cancel_registration', event_id=event.id) }}">
-            <button class="btn btn-danger btn-small" type="submit">Cancel registration</button>
+            <button class="btn btn-danger btn-small" type="submit">{{ 'Leave team' if event.team_event else 'Cancel registration' }}</button>
           </form>
         {% endif %}
-      {% else %}
+      {% elif reason %}
         <span class="tag">{{ reason }}</span>
       {% endif %}
     </div>
   </div>
 </div>
+
+{% include "student/_team.html" %}
+
+{% if conflict %}
+<div class="notice notice-warn" style="margin-top:14px">
+  <h3>Time clash</h3>
+  <p>This event overlaps with <b>{{ conflict.title }}</b>
+     ({{ conflict.start_datetime|dt('%d %b, %I:%M %p') }} to {{ conflict.end_datetime|dt('%I:%M %p') }}),
+     which you are already registered for. Cancel one of them if you want to join this one.</p>
+</div>
+{% endif %}
 
 {% if event.description %}
   <div class="card" style="margin-top:14px">
@@ -87,4 +106,23 @@
     <p style="white-space:pre-line;margin:0">{{ event.description }}</p>
   </div>
 {% endif %}
+{% if winners %}
+<div class="card winners-card" style="margin-top:16px">
+  {% if my_prizes %}
+    <div class="notice notice-ok" style="margin-bottom:14px"><h3>🎉 Congratulations!</h3>
+      <p>You won {{ my_prizes|map(attribute='prize_label')|join(' and ') }} in this event.</p></div>
+  {% endif %}
+  <h3>🏆 Winners</h3>
+  <ul class="winner-list">
+    {% for w in winners %}
+      <li>
+        <span class="tag tag-accent">{{ w.prize_label }}</span>
+        <div><b>{{ w.name }}</b>{% if w.members %}<div class="meta">{{ w.members|join(', ') }}</div>{% endif %}
+          <div class="meta">{{ w.department or '' }}</div></div>
+      </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
 {% endblock %}

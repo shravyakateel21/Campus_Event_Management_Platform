@@ -7,9 +7,10 @@
   <p class="sub">{% if event %}Create an account to register for {{ event.title }}.{% else %}Organizer accounts are created by the administrator.{% endif %}</p>
 
   <form class="ax-form" method="post">
+    <p class="req-note">Fields marked <b>*</b> are required.</p>
     <div class="ax-field">
       <label for="name">Full name</label>
-      <input type="text" id="name" name="name" value="{{ form.name }}" required autofocus autocomplete="name">
+      <input type="text" id="name" pattern="{{ name_pattern }}" maxlength="60" title="{{ name_hint }}" name="name" value="{{ form.name }}" required autofocus autocomplete="name">
     </div>
     <div class="ax-field">
       <label for="email">Email</label>
@@ -25,8 +26,9 @@
       </select>
     </div>
     <div class="ax-field">
-      <label for="phone">Phone (optional)</label>
-      <input type="tel" id="phone" name="phone" value="{{ form.phone }}" autocomplete="tel">
+      <label for="phone">Phone</label>
+      <input type="tel" id="phone" name="phone" value="{{ form.phone }}" autocomplete="tel" inputmode="numeric" required
+             pattern="{{ phone_pattern }}" maxlength="10" minlength="10" title="{{ phone_hint }}" placeholder="10-digit mobile number">
     </div>
     <div class="ax-row">
       <div class="ax-field">

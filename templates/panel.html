@@ -1,0 +1,72 @@
+{# Sidebar layout shared by every administrator and organizer page (same look as the student area). #}
+{% extends "base.html" %}
+{% from "student/_icons.html" import icon %}
+{% block body_class %}sd{% endblock %}
+{% block site_header %}{% endblock %}
+{% block site_footer %}{% endblock %}
+{% block site_main %}
+{% set ep = request.endpoint or '' %}
+{% set is_admin = g.user.role == 'admin' %}
+<div class="sd-app">
+  <aside class="sd-side">
+    <a class="sd-brand" href="{{ url_for('admin.dashboard' if is_admin else 'organizer.dashboard') }}">
+      <span class="sd-logo">{{ icon('cap', 22) }}</span>
+      <span class="sd-brand-text"><b>Campus Events</b><small>{{ college_name }}</small></span>
+    </a>
+    <nav class="sd-nav" aria-label="{{ 'Administrator' if is_admin else 'Organizer' }} menu">
+      {% if is_admin %}
+        <a href="{{ url_for('admin.dashboard') }}" class="{{ 'on' if ep == 'admin.dashboard' }}">{{ icon('chart', 18) }}<span>Dashboard</span></a>
+        <a href="{{ url_for('admin.events') }}" class="{{ 'on' if ep == 'admin.events' or ((ep.startswith('organizer.') or ep.startswith('teams.')) and 'attendance' not in ep) }}">{{ icon('calendar', 18) }}<span>Events</span></a>
+        <a href="{{ url_for('organizer.attendance_overview') }}" class="{{ 'on' if 'attendance' in ep }}">{{ icon('check', 18) }}<span>Attendance</span></a>
+        <a href="{{ url_for('admin.create_event') }}" class="{{ 'on' if ep == 'admin.create_event' }}">{{ icon('plus', 18) }}<span>Add Event</span></a>
+        <a href="{{ url_for('admin.users') }}" class="{{ 'on' if ep.startswith('admin.user') or ep == 'admin.create_user' }}">{{ icon('users', 18) }}<span>Users</span></a>
+        <a href="{{ url_for('admin.reports') }}" class="{{ 'on' if ep == 'admin.reports' }}">{{ icon('trend', 18) }}<span>Reports</span></a>
+      {% else %}
+        <a href="{{ url_for('organizer.dashboard') }}" class="{{ 'on' if ep in ('organizer.dashboard', 'organizer.event_detail', 'organizer.edit_event', 'organizer.event_feedback') or ep.startswith('teams.') }}">{{ icon('ticket', 18) }}<span>My Events</span></a>
+        <a href="{{ url_for('organizer.attendance_overview') }}" class="{{ 'on' if 'attendance' in ep }}">{{ icon('check', 18) }}<span>Attendance</span></a>
+        <a href="{{ url_for('organizer.create_event') }}" class="{{ 'on' if ep == 'organizer.create_event' }}">{{ icon('plus', 18) }}<span>Create Event</span></a>
+      {% endif %}
+    </nav>
+    <div class="sd-user">
+      <span class="sd-avatar">{{ g.user.name[:1]|upper }}{{ (g.user.name.split()[1][:1]|upper) if g.user.name.split()|length > 1 else '' }}</span>
+      <span class="sd-user-text"><b>{{ g.user.name }}</b><small>{{ 'Administrator' if is_admin else 'Organizer' }}</small></span>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <button class="sd-logout" type="submit" title="Log out" aria-label="Log out">{{ icon('logout', 18) }}</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="sd-main">
+    <header class="sd-top">
+      <div class="sd-top-text">{% block page_head %}<h1>Hello, {{ g.user.name.split()[0] }}!</h1><p>{{ 'Manage events, people and reports.' if g.user.role == 'admin' else 'Create events and track who turned up.' }}</p>{% endblock %}</div>
+      <span class="sd-date">{{ icon('calendar', 15) }} {{ now.strftime('%a, %d %b %Y') }}</span>
+    </header>
+    <div class="sd-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flashes">
+            {% for category, message in messages %}
+              <p class="flash flash-{{ category }}">{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% if g.user.role == 'admin' and admin_alerts %}
+        <div class="alert-stack" role="alert">
+          {% for a in admin_alerts %}
+            <div class="alert-card">
+              <span class="alert-ico">!</span>
+              <div class="alert-text"><b>Event cancelled: no registrations</b><p>{{ a.message }}</p></div>
+              <div class="alert-actions">
+                <a class="btn btn-outline btn-small" href="{{ url_for('organizer.event_detail', event_id=a.event_id) }}">Open</a>
+                <form method="post" action="{{ url_for('admin.dismiss_alert', alert_id=a.id) }}"><button class="btn btn-small" type="submit">Dismiss</button></form>
+              </div>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}

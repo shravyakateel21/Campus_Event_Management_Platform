@@ -1,66 +1,123 @@
 <!-- templates/student/dashboard.html -->
-{% extends "base.html" %}
-{% block title %}Home · Campus Events{% endblock %}
+{% extends "student/shell.html" %}
+{% from "student/_icons.html" import icon %}
+{% block title %}Dashboard · Campus Events{% endblock %}
+{% block page_head %}
+  <h1>Student Dashboard</h1>
+  <p>Welcome back, {{ g.user.name.split()[0] }}! Manage your events and activities.</p>
+{% endblock %}
+
 {% block content %}
-<h1>Hello, {{ g.user.name.split()[0] }}</h1>
-<p class="lede">Find an event, register, and mark attendance from the venue on the day.</p>
+<section class="sd-stats" aria-label="Your numbers">
+  <div class="sd-stat"><div><span>Registered Events</span><b>{{ stats.registered }}</b><small>upcoming</small></div>
+    <div class="sd-tile t-blue">{{ icon('calendar', 22) }}</div></div>
+  <div class="sd-stat"><div><span>Events Attended</span><b>{{ stats.attended }}</b><small>verified on the venue Wi-Fi</small></div>
+    <div class="sd-tile t-green">{{ icon('trophy', 22) }}</div></div>
+  <div class="sd-stat"><div><span>Certificates</span><b>{{ stats.certificates }}</b><small>earned so far</small></div>
+    <div class="sd-tile t-purple">{{ icon('star', 22) }}</div></div>
+</section>
 
-<div class="grid grid-4">
-  <div class="stat"><b>{{ stats.registered }}</b><span>Registrations</span></div>
-  <div class="stat"><b>{{ stats.attended }}</b><span>Events attended</span></div>
-  <div class="stat"><b>{{ stats.certificates }}</b><span>Certificates</span></div>
-</div>
+{% if open_now %}
+  {% set e = open_now[0] %}
+  <section class="sd-live" aria-live="polite">
+    <span class="pulse"></span>
+    <div><b>Attendance is open: {{ e.title }}</b>
+      <span>Closes {{ e.attendance_closes|dt('%I:%M %p') }}. Connect to the venue Wi-Fi to mark it.
+        {% if open_now|length > 1 %}({{ open_now|length - 1 }} more event{{ '' if open_now|length == 2 else 's' }} open){% endif %}</span></div>
+    <a class="sd-btn green" href="{{ url_for('student.attendance', event_id=e.id) }}">{{ icon('wifi', 16) }} Mark attendance</a>
+  </section>
+{% endif %}
 
-<h2>Your next events</h2>
-{% if my_next %}
-  <div class="grid grid-2">
-    {% for e in my_next %}
-      <article class="card event-card">
-        <span class="tag tag-accent">{{ e.category }}</span>
-        <h3>{{ e.title }}</h3>
-        <div class="meta">{{ e.start_datetime|dt }} · {{ e.venue }}</div>
-        <div class="event-actions">
-          <a class="btn btn-outline btn-small" href="{{ url_for('student.event_detail', event_id=e.id) }}">Open</a>
-                    {% if e.attended %}
-            <button class="btn btn-outline btn-small" type="button" disabled
-                    title="Your attendance has already been recorded">Attendance marked</button>
+<section class="sd-hero">
+  <h2>Discover Amazing Events!</h2>
+  <p>Expand your knowledge and connect with fellow students.</p>
+  <div class="sd-chips">
+    <span class="sd-chip">{{ icon('calendar', 14) }} {{ this_week }} event{{ '' if this_week == 1 else 's' }} this week</span>
+    {% if trending %}<span class="sd-chip">{{ icon('trend', 14) }} Trending: {{ trending.title }}</span>{% endif %}
+  </div>
+  <div class="sd-hero-icon">{{ icon('zap', 44) }}</div>
+</section>
+
+<div class="sd-body">
+  <section class="sd-panel" aria-labelledby="featured-h">
+    <h3 id="featured-h">{{ icon('calendar', 18) }} Featured Events <a href="{{ url_for('student.events') }}">Browse all</a></h3>
+    {% if featured %}
+    <div class="sd-events">
+      {% for e in featured %}
+      <article class="sd-event">
+        <div class="sd-ava c{{ e.color }}" aria-hidden="true">{{ e.initials }}</div>
+        <div>
+          <h4><a href="{{ url_for('student.event_detail', event_id=e.id) }}">{{ e.title }}</a></h4>
+          {% if e.blurb %}<p class="sd-desc">{{ e.blurb }}</p>{% endif %}
+          <div class="sd-meta">
+            <span>{{ icon('calendar', 14) }} {{ e.start_datetime|dt('%Y-%m-%d') }}</span>
+            <span>{{ icon('clock', 14) }} {{ e.start_datetime|dt('%I:%M %p') }} - {{ e.end_datetime|dt('%I:%M %p') }}</span>
+            <span>{{ icon('pin', 14) }} {{ e.venue }}</span>
+            <span>{{ icon('user', 14) }} by {{ e.organizer_name }}</span>
+          </div>
+          <div class="sd-tags">
+            <span class="sd-tag">{{ e.category }}</span>
+            <span class="sd-tag {{ 'o' if not e.open_to_all else 'g' }}">{{ (e.department ~ ' only') if not e.open_to_all else 'All departments' }}</span>
+            {% if e.team_event %}<span class="sd-tag p">Team of {{ e.team_min }} to {{ e.team_max }}</span>{% endif %}
+          </div>
+          <div class="sd-foot">
+            <div class="sd-facts">
+              <span title="Seats taken">{{ icon('users', 14) }} {{ e.seats_taken }}/{{ e.capacity }}
+                <i class="sd-seats"><i class="{{ 'hot' if e.fill_pct >= 80 }}" style="width:{{ e.fill_pct }}%"></i></i></span>
+              <span class="cd" title="Time until it starts">{{ icon('timer', 14) }} {{ e.countdown }}</span>
+            </div>
+            <div class="sd-act">
+              {% if e.registered %}
+                <span class="sd-pill ok">{{ icon('check', 14) }} Registered</span>
+              {% elif e.can_register and e.team_event %}
+                <a class="sd-btn" href="{{ url_for('student.event_detail', event_id=e.id) }}">{{ icon('users', 15) }} Form a team</a>
+              {% elif e.can_register %}
+                <form method="post" action="{{ url_for('student.register_for_event', event_id=e.id) }}">
+                  <button class="sd-btn" type="submit">Register Now</button></form>
+              {% else %}
+                <span class="sd-pill off" title="{{ e.reason }}">{{ 'Full' if e.seats_taken >= e.capacity else 'Closed' }}</span>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+      <div class="sd-empty">No events are open right now. Check back soon.</div>
+    {% endif %}
+  </section>
+
+  <aside class="sd-panel" aria-labelledby="next-h">
+    <h3 id="next-h">{{ icon('ticket', 18) }} Your next events <a href="{{ url_for('student.my_events') }}">See all</a></h3>
+    {% if my_next %}
+    <div class="sd-next">
+      {% for e in my_next %}
+      <div class="sd-next-item">
+        <h5><a href="{{ url_for('student.event_detail', event_id=e.id) }}">{{ e.title }}</a></h5>
+        <div class="sd-meta">
+          <span>{{ icon('calendar', 13) }} {{ e.start_datetime|dt('%d %b, %I:%M %p') }}</span>
+          <span>{{ icon('pin', 13) }} {{ e.venue }}</span>
+          <span>{{ icon('timer', 13) }} {{ e.countdown }}</span>
+        </div>
+        <div class="row">
+          {% if e.attended %}
+            <span class="sd-pill ok">{{ icon('check', 13) }} Attendance marked</span>
           {% elif now < e.attendance_opens %}
-            <button class="btn btn-small" type="button" disabled
-                    title="Attendance has not opened yet">Opens {{ e.attendance_opens|dt('%d %b, %I:%M %p') }}</button>
+            <button class="sd-btn ghost small" type="button" disabled>Opens {{ e.attendance_opens|dt('%d %b, %I:%M %p') }}</button>
           {% elif now > e.attendance_closes %}
-            <button class="btn btn-small" type="button" disabled
-                    title="Attendance is closed">Attendance closed</button>
+            <span class="sd-pill off">Attendance closed</span>
           {% else %}
-            <a class="btn btn-small" href="{{ url_for('student.attendance', event_id=e.id) }}">Mark attendance</a>
+            <a class="sd-btn green small" href="{{ url_for('student.attendance', event_id=e.id) }}">Mark attendance</a>
           {% endif %}
         </div>
-      </article>
-    {% endfor %}
-  </div>
-{% else %}
-  <div class="empty">
-    <p>You have not registered for anything yet.</p>
-    <a class="btn" href="{{ url_for('student.events') }}">Browse events</a>
-  </div>
-{% endif %}
-
-<h2>Open for registration</h2>
-{% if upcoming %}
-  <div class="grid grid-2">
-    {% for e in upcoming %}
-      <article class="card event-card">
-        <span class="tag tag-accent">{{ e.category }}</span>
-                {% if not e.open_to_all %}<span class="tag">{{ e.department }} only</span>{% endif %}
-        <h3>{{ e.title }}</h3>
-        <div class="meta">{{ e.start_datetime|dt }} · {{ e.venue }}</div>
-        <div class="meta">{{ e.registered_count }} of {{ e.capacity }} seats taken</div>
-        <div class="event-actions">
-          <a class="btn btn-outline btn-small" href="{{ url_for('student.event_detail', event_id=e.id) }}">View details</a>
-        </div>
-      </article>
-    {% endfor %}
-  </div>
-{% else %}
-  <div class="empty"><p>No events are scheduled right now. Check back soon.</p></div>
-{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+      <div class="sd-empty">You have not registered for anything yet.<br>
+        <a class="sd-btn small" href="{{ url_for('student.events') }}">Browse events</a></div>
+    {% endif %}
+  </aside>
+</div>
 {% endblock %}

@@ -4,9 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Campus Events{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
 </head>
-<body>
+<body class="{% block body_class %}{% endblock %}">
+{% block site_header %}
 <header class="topbar">
   <a class="brand" href="{{ url_for('index') }}">
     <span class="brand-mark">AJ</span>
@@ -39,7 +43,9 @@
   </div>
   {% endif %}
 </header>
+{% endblock %}
 
+{% block site_main %}
 <main class="page">
   {% with messages = get_flashed_messages(with_categories=true) %}
     {% if messages %}
@@ -53,9 +59,12 @@
 
   {% block content %}{% endblock %}
 </main>
+{% endblock %}
 
+{% block site_footer %}
 <footer class="footer">
   Campus Event Management Platform · attendance verified on the venue Wi-Fi
 </footer>
+{% endblock %}
 </body>
 </html>

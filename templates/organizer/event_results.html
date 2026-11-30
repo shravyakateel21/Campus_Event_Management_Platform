@@ -1,0 +1,58 @@
+{% extends "panel.html" %}
+{% block title %}Results · {{ event.title }}{% endblock %}
+{% block page_head %}<h1>Results and prizes</h1><p>{{ event.title }}</p>{% endblock %}
+{% block content %}
+<div class="split">
+  <div>
+    <h1>{{ event.title }}</h1>
+    <p class="lede">Give scores and choose the winners. Scores are visible to organizers and administrators only.</p>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <a class="btn btn-quiet" href="{{ url_for('organizer.event_detail', event_id=event.id) }}">Event page</a>
+    <a class="btn btn-quiet" href="{{ url_for('organizer.event_attendance', event_id=event.id) }}">Attendance</a>
+  </div>
+</div>
+
+{% if people %}
+<form method="post">
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>{{ 'Team' if event.team_event else 'Student' }}</th><th>Department</th>
+        <th style="width:150px">Score <span class="hint">(0 to 100)</span></th><th style="width:210px">Prize</th>
+      </tr></thead>
+      <tbody>
+        {% for p in people %}
+        {% set cur_score = posted['score_' ~ p.key] if posted else ('' if p.score is none else p.score|int) %}
+        {% set cur_prize = posted['prize_' ~ p.key] if posted else (p.prize or '') %}
+        <tr>
+          <td><b>{{ p.name }}</b>{% if p.members %}<div class="meta">{{ p.members|join(', ') }}</div>{% endif %}</td>
+          <td>{{ p.department or '-' }}</td>
+          <td><input type="number" name="score_{{ p.key }}" min="0" max="100" step="1" inputmode="numeric" value="{{ cur_score }}" aria-label="Score for {{ p.name }}"></td>
+          <td>
+            <select name="prize_{{ p.key }}" aria-label="Prize for {{ p.name }}">
+              <option value="">No prize</option>
+              {% for code, label in prizes %}
+                <option value="{{ code }}" {% if cur_prize == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <label class="publish-box">
+    <input type="checkbox" name="publish" value="1" {% if event.results_published %}checked{% endif %}>
+    <span><b>Show the winners to students</b><small>Students see the winners list on their pages (never the scores). Leave it unticked to keep the winners hidden. Certificates say "won the First Prize" and so on either way, as soon as you save.</small></span>
+  </label>
+  <div style="display:flex;gap:10px;margin-top:16px">
+    <button class="btn" type="submit">Save results</button>
+    <a class="btn btn-quiet" href="{{ url_for('organizer.event_detail', event_id=event.id) }}">Cancel</a>
+  </div>
+</form>
+{% else %}
+  <div class="empty"><p>No {{ 'team' if event.team_event else 'student' }} has attendance recorded yet, so there is nobody to score.</p>
+    <a class="btn btn-outline" href="{{ url_for('organizer.event_attendance', event_id=event.id) }}">Open attendance</a></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "panel.html" %}
+{% block title %}Teams · {{ event.title }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('organizer.event_detail', event_id=event.id) }}">&larr; Back to the event</a></p>
+<h1>Teams</h1>
+<p class="lede">{{ event.title }} · {{ event.start_datetime|dt }} · {{ event.venue }}</p>
+
+<div class="grid grid-4">
+  <div class="stat"><b>{{ info.total }}</b><span>Teams registered</span></div>
+  <div class="stat"><b>{{ info.complete }}</b><span>Complete teams</span></div>
+  <div class="stat"><b>{{ info.incomplete }}</b><span>Incomplete teams</span></div>
+  <div class="stat"><b>{{ event.min_teams }}</b><span>Complete teams needed</span></div>
+</div>
+
+<div class="notice {{ '' if info.confirmed else 'notice-warn' }}" style="margin-top:16px">
+  <h3>{{ 'The event can go ahead' if info.confirmed else 'Not enough teams yet' }}</h3>
+  <p>{{ info.message }}
+     A team is complete when it has at least {{ event.team_min }} members (at most {{ event.team_max }}).</p>
+</div>
+
+<h2>Team names</h2>
+{% if info.teams %}
+  <ul class="team-list">
+    {% for t in info.teams %}
+      <li><a href="{{ url_for('teams.team_detail', event_id=event.id, team_id=t.id) }}">{{ t.name }}</a></li>
+    {% endfor %}
+  </ul>
+  <p class="meta">Click a team name to see its members.</p>
+{% else %}
+  <div class="empty"><p>No team has registered yet.</p></div>
+{% endif %}
+{% endblock %}

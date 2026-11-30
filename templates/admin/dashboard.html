@@ -1,5 +1,5 @@
 <!-- templates/admin/dashboard.html -->
-{% extends "base.html" %}
+{% extends "panel.html" %}
 {% block title %}Administration · Campus Events{% endblock %}
 {% block content %}
 <div class="split">
@@ -9,6 +9,19 @@
   </div>
   <a class="btn" href="{{ url_for('admin.create_event') }}">+ Add event</a>
 </div>
+
+{% if at_risk %}
+<div class="notice notice-warn risk-box">
+  <h3>No registrations yet</h3>
+  <p>These events start soon and no student has registered. If it stays empty, each one is cancelled automatically at its start time.</p>
+  <ul class="risk-list">
+    {% for e in at_risk %}
+      <li><a href="{{ url_for('organizer.event_detail', event_id=e.id) }}">{{ e.title }}</a>
+        <span class="meta">starts {{ e.start_datetime|dt }} · {{ e.venue }} · organizer {{ e.organizer_name }}</span></li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
 
 <div class="grid grid-4">
   <div class="stat"><b>{{ stats.students }}</b><span>Students</span></div>
@@ -55,7 +68,7 @@
         <td><a href="{{ url_for('organizer.event_detail', event_id=e.id) }}">{{ e.title }}</a></td>
         <td>{{ e.start_datetime|dt }}</td>
         <td>{{ e.organizer_name }}</td>
-        <td class="num">{{ e.registered_count }} / {{ e.capacity }}</td>
+        <td class="num">{{ e.seats_taken }} / {{ e.capacity }}{% if e.team_event %} teams{% endif %}</td>
       </tr>
       {% endfor %}
     </tbody>

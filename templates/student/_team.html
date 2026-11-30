@@ -1,0 +1,51 @@
+{# Team box on the student's event page. Included by student/event_detail.html #}
+{% if event.team_event %}
+<div class="card" style="margin-top:14px">
+  <h3>Team event</h3>
+  <p class="meta" style="margin:0 0 10px">
+    Register as a team of {{ event.team_min }} to {{ event.team_max }} students.
+    A team needs at least {{ event.team_min }} members to be valid, and the event goes ahead only with at least
+    {{ event.min_teams }} complete teams.
+  </p>
+  {% if team %}
+    {% set size = team.members|length %}
+    <div class="net-line"><span>Your team</span><b>{{ team.name }}</b></div>
+    <div class="net-line"><span>Join code</span><b style="letter-spacing:2px">{{ team.join_code }}</b></div>
+    <div class="net-line"><span>Members</span><b>{{ size }} of {{ event.team_max }}</b></div>
+    <table style="margin:10px 0">
+      <thead><tr><th>Name</th></tr></thead>
+      <tbody>
+        {% for m in team.members %}
+          <tr><td>{{ m.name }}{% if m.is_leader %} (leader){% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if size >= event.team_min %}
+      <span class="tag tag-approved">Team complete</span>
+    {% else %}
+      <span class="tag tag-pending">Needs {{ event.team_min - size }} more member{{ '' if event.team_min - size == 1 else 's' }}</span>
+      <p class="meta" style="margin:8px 0 0">Until the team is complete it is not valid and its members cannot mark attendance.
+        Share the join code with your teammates.</p>
+    {% endif %}
+  {% elif can_register %}
+      {% if event.seats_taken >= event.capacity %}
+        <div class="notice notice-warn" style="margin-bottom:14px"><p>All team seats are taken, so new teams cannot be created.
+          You can still join an existing team if you have its code.</p></div>
+      {% endif %}
+      <div class="grid grid-2">
+        <form method="post" action="{{ url_for('teams.create_team', event_id=event.id) }}">
+          <div class="field"><label for="team_name">Create a team</label>
+            <input type="text" id="team_name" name="name" maxlength="60" placeholder="Team name" required></div>
+          <button class="btn" type="submit" {% if event.seats_taken >= event.capacity %}disabled{% endif %}>Create team and register</button>
+        </form>
+        <form method="post" action="{{ url_for('teams.join_team', event_id=event.id) }}">
+          <div class="field"><label for="team_code">Join with a code</label>
+            <input type="text" id="team_code" name="code" maxlength="6" placeholder="6-letter code" style="text-transform:uppercase" required></div>
+          <button class="btn btn-outline" type="submit">Join team</button>
+        </form>
+      </div>
+  {% else %}
+    <p class="meta" style="margin:0">You are not in a team for this event.</p>
+  {% endif %}
+</div>
+{% endif %}

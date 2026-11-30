@@ -11,13 +11,18 @@ from werkzeug.security import generate_password_hash
 
 import db
 import departments
+import certmail
+import empty_events
+import results
 import reminders
 import security
+import teams
 from blueprints.admin import admin_bp
 from blueprints.auth import auth_bp
 from blueprints.organizer import organizer_bp
 from blueprints.public import public_bp
 from blueprints.student import student_bp
+from blueprints.teams import teams_bp
 from config import Config
 
 
@@ -84,6 +89,7 @@ def _ensure_open_to_all_column(app):
         if not has_column:
             db.execute("ALTER TABLE events ADD COLUMN open_to_all TINYINT(1) NOT NULL DEFAULT 1")
 
+
 def _home_data():
     """Live numbers and upcoming events for the public landing page."""
     try:
@@ -109,12 +115,17 @@ def create_app(config_object=Config):
     _ensure_password_reset_table(app)
     _ensure_reminder_column(app)
     _ensure_open_to_all_column(app)
+    empty_events.ensure_schema(app)
+    results.ensure_schema(app)
+    certmail.ensure_schema(app)
+    teams.ensure_schema(app)
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(student_bp)
     app.register_blueprint(organizer_bp)
     app.register_blueprint(public_bp)
     app.register_blueprint(admin_bp)
+    app.register_blueprint(teams_bp)
 
     @app.before_request
     def _load_user():
@@ -134,10 +145,20 @@ def create_app(config_object=Config):
 
     @app.context_processor
     def inject_globals():
-        return {"now": datetime.now(), "college_name": app.config["COLLEGE_NAME"],
-                "departments": departments.DEPARTMENTS,
-                "password_hint": security.PASSWORD_HINT,
-                "password_pattern": security.PASSWORD_PATTERN}
+        values = {"now": datetime.now(), "college_name": app.config["COLLEGE_NAME"],
+                  "departments": departments.DEPARTMENTS,
+                  "password_hint": security.PASSWORD_HINT,
+                  "password_pattern": security.PASSWORD_PATTERN,
+                  "phone_pattern": security.PHONE_PATTERN, "phone_hint": security.PHONE_HINT,
+                  "name_pattern": security.NAME_PATTERN, "name_hint": security.NAME_HINT}
+        # Administrators see an alert for every event cancelled because nobody registered.
+        if g.get("user") and g.user["role"] == "admin":
+            try:
+                empty_events.check_and_notify()
+                values["admin_alerts"] = empty_events.active_alerts()
+            except Exception as exc:
+                app.logger.error("Admin alerts unavailable: %s", exc)
+        return values
 
     @app.errorhandler(403)
     def forbidden(_):
@@ -158,5 +179,6 @@ if __name__ == "__main__":
     # In debug mode Flask starts two processes; run the reminder job only in the real one.
     if not DEBUG or os.environ.get("WERKZEUG_RUN_MAIN") == "true":
         reminders.start_reminder_thread(app)
+        empty_events.start_thread(app)
     # host 0.0.0.0 so phones on the campus Wi-Fi can reach the server
     app.run(host="0.0.0.0", port=5000, debug=DEBUG)

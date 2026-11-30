@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "panel.html" %}
 {% block title %}{{ event.title }} · Campus Events{% endblock %}
 {% block content %}
 <div class="split">
@@ -16,9 +16,19 @@
         <a class="btn btn-quiet" href="{{ url_for('organizer.edit_event', event_id=event.id) }}">Edit</a>
       {% endif %}
     {% endif %}
+    {% if event.start_datetime > now %}
+      <button class="btn btn-quiet" type="button" disabled title="Opens when the event starts">Track attendance</button>
+    {% else %}
+      <a class="btn btn-quiet" href="{{ url_for('organizer.event_attendance', event_id=event.id) }}">Track attendance</a>
+    {% endif %}
+    {% if event.start_datetime > now %}
+      <button class="btn btn-quiet" type="button" disabled title="Opens when the event starts">Results</button>
+    {% else %}
+      <a class="btn btn-quiet" href="{{ url_for('organizer.event_results', event_id=event.id) }}">Results</a>
+    {% endif %}
     {% if event.end_datetime < now %}
       <a class="btn btn-quiet" href="{{ url_for('organizer.event_feedback', event_id=event.id) }}">Feedback</a>
-      <a class="btn btn-outline" href="{{ url_for('organizer.attendance_csv', event_id=event.id) }}">Download report</a>
+      {% include "organizer/_csv_menu.html" %}
     {% else %}
       <button class="btn btn-quiet" type="button" disabled
               title="Available after the event ends on {{ event.end_datetime|dt('%d %b, %I:%M %p') }}">Feedback</button>
@@ -27,6 +37,34 @@
     {% endif %}
   </div>
 </div>
+
+{% if event.end_datetime < now and not event.results_saved and event.status == 'approved' %}
+<div class="notice notice-warn" style="margin-top:16px">
+  <h3>Certificates are on hold</h3>
+  <p>Students cannot download their certificates yet. Open <a href="{{ url_for('organizer.event_results', event_id=event.id) }}">Results</a>,
+     enter the scores and prizes (or leave them empty if there are none) and press <b>Save results</b>.</p>
+</div>
+{% endif %}
+
+{% if winners %}
+<div class="card winners-card" style="margin-top:16px">
+  <div class="split"><h3>🏆 Prize winners</h3>
+    <span class="meta">Scores are visible to organizers and administrators only. {{ 'Shown to students.' if event.results_published else 'Not shown to students yet.' }}</span></div>
+  <div class="table-wrap" style="border:none;box-shadow:none">
+    <table>
+      <thead><tr><th>Prize</th><th>{{ 'Team' if event.team_event else 'Student' }}</th><th>Department</th><th class="num">Score</th></tr></thead>
+      <tbody>
+        {% for w in winners %}
+        <tr><td><span class="tag tag-accent">{{ w.prize_label }}</span></td>
+            <td><b>{{ w.name }}</b>{% if w.members %}<div class="meta">{{ w.members|join(', ') }}</div>{% endif %}</td>
+            <td>{{ w.department or '-' }}</td>
+            <td class="num">{{ w.score|int if w.score is not none else '-' }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
 
 {% if event.review_note %}
   <div class="notice notice-warn"><h3>Note from the administrator</h3><p>{{ event.review_note }}</p></div>
@@ -46,15 +84,22 @@
   <div class="net-line"><span>Gateway fallback</span><b>{{ event.wifi_public_ip or 'not set' }}</b></div>
 </div>
 
+{% include "organizer/_team.html" %}
+
+{% if hide_participants %}
+  <h2>Participants</h2>
+  <div class="empty"><p>This is a team event. Open a team name above to see its members.</p></div>
+{% else %}
 <h2>Participants</h2>
 {% if participants %}
 <div class="table-wrap">
   <table>
-    <thead><tr><th>Student</th><th>Registered</th><th>Attendance</th><th>Rating</th><th></th></tr></thead>
+    <thead><tr><th>Student</th>{% if event.team_event %}<th>Team</th>{% endif %}<th>Registered</th><th>Attendance</th><th>Rating</th><th></th></tr></thead>
     <tbody>
       {% for p in participants %}
       <tr>
         <td>{{ p.name }}<div class="meta">{{ p.email }}</div></td>
+        {% if event.team_event %}<td>{{ p.team_name or '-' }}</td>{% endif %}
         <td>{{ p.registered_at|dt('%d %b, %I:%M %p') }}</td>
         <td>
           {% if p.marked_at %}
@@ -79,6 +124,7 @@
 </div>
 {% else %}
   <div class="empty"><p>No registrations yet. Students see the event once the administrator approves it.</p></div>
+{% endif %}
 {% endif %}
 
 {% if event.status != 'cancelled' %}

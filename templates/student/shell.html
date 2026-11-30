@@ -1,0 +1,50 @@
+{# Sidebar layout shared by every student page. Student pages extend this instead of base.html. #}
+{% extends "base.html" %}
+{% from "student/_icons.html" import icon %}
+{% block body_class %}sd{% endblock %}
+{% block site_header %}{% endblock %}
+{% block site_footer %}{% endblock %}
+{% block site_main %}
+{% set ep = request.endpoint or '' %}
+<div class="sd-app">
+  <aside class="sd-side">
+    <a class="sd-brand" href="{{ url_for('student.dashboard') }}">
+      <span class="sd-logo">{{ icon('cap', 22) }}</span>
+      <span class="sd-brand-text"><b>Campus Events</b><small>{{ college_name }}</small></span>
+    </a>
+    <nav class="sd-nav" aria-label="Student menu">
+      <a href="{{ url_for('student.dashboard') }}" class="{{ 'on' if ep == 'student.dashboard' }}">{{ icon('chart', 18) }}<span>Dashboard</span></a>
+      <a href="{{ url_for('student.events') }}" class="{{ 'on' if ep in ('student.events', 'student.event_detail') }}">{{ icon('calendar', 18) }}<span>Browse Events</span></a>
+      <a href="{{ url_for('student.my_events') }}" class="{{ 'on' if ep in ('student.my_events', 'student.attendance', 'student.feedback') }}">{{ icon('ticket', 18) }}<span>My Registrations</span></a>
+      <a href="{{ url_for('student.certificate_list') }}" class="{{ 'on' if ep == 'student.certificate_list' }}">{{ icon('award', 18) }}<span>Certificates</span></a>
+      <a href="{{ url_for('student.profile') }}" class="{{ 'on' if ep == 'student.profile' }}">{{ icon('user', 18) }}<span>Profile</span></a>
+    </nav>
+    <div class="sd-user">
+      <span class="sd-avatar">{{ g.user.name[:1]|upper }}{{ (g.user.name.split()[1][:1]|upper) if g.user.name.split()|length > 1 else '' }}</span>
+      <span class="sd-user-text"><b>{{ g.user.name }}</b><small>Student</small></span>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <button class="sd-logout" type="submit" title="Log out" aria-label="Log out">{{ icon('logout', 18) }}</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="sd-main">
+    <header class="sd-top">
+      <div class="sd-top-text">{% block page_head %}<h1>Hello, {{ g.user.name.split()[0] }}!</h1><p>Discover and join events on campus.</p>{% endblock %}</div>
+      <span class="sd-date">{{ icon('calendar', 15) }} {{ now.strftime('%a, %d %b %Y') }}</span>
+    </header>
+    <div class="sd-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="flashes">
+            {% for category, message in messages %}
+              <p class="flash flash-{{ category }}">{{ message }}</p>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </div>
+  </div>
+</div>
+{% endblock %}
